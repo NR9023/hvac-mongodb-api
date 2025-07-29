@@ -1,25 +1,46 @@
-import { MongoClient } from 'mongodb';
-import { NextResponse } from 'next/server';
+import { MongoClient } from "mongodb";
+import { NextRequest, NextResponse } from "next/server";
 
 const uri = process.env.MONGODB_URI!;
 const client = new MongoClient(uri);
 
-export async function GET() {
+// CORS headers
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*", // Change to your frontend URL in production
+  "Access-Control-Allow-Methods": "GET, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type",
+};
+
+export async function OPTIONS() {
+  return new NextResponse(null, {
+    status: 204,
+    headers: corsHeaders,
+  });
+}
+
+export async function GET(req: NextRequest) {
   try {
     await client.connect();
-    const db = client.db('lorawan-development'); // Use your actual DB name
-    const collection = db.collection('chart_datas'); // Use your actual collection name
+    const db = client.db("lorawan-development");
+    const collection = db.collection("chart_datas");
 
-    // Optional: Only get specific fields to reduce payload
     const data = await collection.find({}, {
-      projection: { _id: 0 }, // exclude _id (or choose fields you need)
-      limit: 50 // limit to 50 documents
+      projection: { _id: 0 },
+      limit: 50,
     }).toArray();
 
-    return NextResponse.json(data);
+    return new NextResponse(JSON.stringify(data), {
+      status: 200,
+      headers: {
+        "Content-Type": "application/json",
+        ...corsHeaders,
+      },
+    });
   } catch (error: any) {
-    console.error('Error fetching data:', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return new NextResponse(JSON.stringify({ error: error.message }), {
+      status: 500,
+      headers: corsHeaders,
+    });
   } finally {
     await client.close();
   }
